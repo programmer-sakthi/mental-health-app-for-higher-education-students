@@ -1,18 +1,23 @@
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException, status
 from database.database import SessionLocal
 from database.models import Conversation, Message
 from schemas.chat import ChatRequest
 from services import groq_service
 from services.memory_service import retrieve_relevant_memories, extract_and_store_memories
 
-async def process_chat_message(req: ChatRequest, background_tasks: BackgroundTasks) -> str:
+async def process_chat_message(req: ChatRequest, background_tasks: BackgroundTasks, user_id: int) -> str:
     db = SessionLocal()
     try:
-        # Check if conversation exists
+        # Check if conversation exists and belongs to the user
         conversation = db.query(Conversation).filter(Conversation.id == req.chat_id).first()
+        if conversation and conversation.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Unauthorized conversation access",
+            )
+
         if not conversation:
-            # Create a new conversation
-            conversation = Conversation(id=req.chat_id, user_id=req.user_id)
+            conversation = Conversation(id=req.chat_id, user_id=user_id)
             db.add(conversation)
             db.commit()
             db.refresh(conversation)
@@ -21,7 +26,7 @@ async def process_chat_message(req: ChatRequest, background_tasks: BackgroundTas
         user_message = Message(
             conversation_id=req.chat_id,
             role="user",
-            content=req.message
+            content=req.message,
         )
         db.add(user_message)
         db.commit()
@@ -37,7 +42,7 @@ async def process_chat_message(req: ChatRequest, background_tasks: BackgroundTas
         messages_db.reverse()
 
         # Retrieve relevant long-term memories for this user based on the current message context
-        relevant_memories = retrieve_relevant_memories(req.user_id, req.message)
+        relevant_memories = retrieve_relevant_memories(user_id, req.message)
 
         # Format system instructions including retrieved memories
         system_content = "You are a supportive mental health companion chatbot."
@@ -67,7 +72,7 @@ async def process_chat_message(req: ChatRequest, background_tasks: BackgroundTas
         db.commit()
 
         # Enqueue the memory extraction job to run asynchronously in the background
-        background_tasks.add_task(extract_and_store_memories, req.user_id, req.message, reply)
+        background_tasks.add_task(extract_and_store_memories, user_id, req.message, reply)
 
         return reply
     finally:
