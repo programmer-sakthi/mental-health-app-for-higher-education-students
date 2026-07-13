@@ -1,0 +1,9 @@
+groq 
+python-dotenv
+fastapi
+uvicorn
+sqlalchemy 
+psycopg2-binary
+chromadb
+langchain
+sentence-transformers
