@@ -1,0 +1,19 @@
+1. To activate the venv :
+
+source .venv/Scripts/activate
+
+2. To run the backend :
+
+uvicorn api.app:app --reload
+
+3. To run database initialization :
+
+python backend/database/init_db.py
+
+4. To install dependencies in requirements.txt :
+
+pip install -r requirements.txt
+
+5. For testing swagger end point is at :
+
+http://localhost:8000/docs
