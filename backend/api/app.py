@@ -1,11 +1,14 @@
-from services.chat_service import process_chat_message
-from schemas.chat import ChatRequest
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI
+from api.routes.auth import router as auth_router
+from api.routes.chat import router as chat_router
+from database.database import Base, engine
+import database.models
 
-app = FastAPI()
+app = FastAPI(title="Mental Health Chatbot API")
 
-@app.post("/chat")
-async def process_chat(req: ChatRequest, background_tasks: BackgroundTasks):
-    reply = await process_chat_message(req, background_tasks)
-    print(reply)
-    return {"reply": reply}
+@app.on_event("startup")
+def startup_event():
+    Base.metadata.create_all(bind=engine)
+
+app.include_router(auth_router)
+app.include_router(chat_router)
