@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from schemas.user import Token, UserCreate, UserLogin, UserRead
+from fastapi.security import OAuth2PasswordRequestForm
+from schemas.user import Token, UserCreate, UserRead
 from services.auth_service import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     authenticate_user,
@@ -19,8 +20,8 @@ def signup(user_create: UserCreate, db: Session = Depends(get_db)):
     return create_user(db, user_create)
 
 @router.post("/login", response_model=Token)
-def login(user_login: UserLogin, db: Session = Depends(get_db)):
-    user = authenticate_user(db, user_login.email, user_login.password)
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = authenticate_user(db, form_data.username, form_data.password)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
